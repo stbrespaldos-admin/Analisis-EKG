@@ -11,7 +11,6 @@ interface AnalysisDashboardProps {
 
 const AnalysisDashboard: React.FC<AnalysisDashboardProps> = ({ data, imageSrc, onReset }) => {
   const [zoomLevel, setZoomLevel] = useState(1);
-  const [activeTab, setActiveTab] = useState<'overview' | 'details'>('overview');
 
   const getSeverityColor = (severity: string) => {
     switch (severity) {
@@ -36,9 +35,105 @@ const AnalysisDashboard: React.FC<AnalysisDashboardProps> = ({ data, imageSrc, o
   };
 
   return (
-    <div className="flex flex-col lg:flex-row gap-6 h-full">
-      {/* Left Column: Image Viewer */}
-      <div className="lg:w-1/2 flex flex-col gap-4">
+    <div className="flex flex-col lg:flex-row gap-6 h-full print:block">
+      
+      {/* Estilos específicos para impresión (Informe PDF) */}
+      <style>{`
+        @media print {
+          body * {
+            visibility: hidden;
+          }
+          #print-area, #print-area * {
+            visibility: visible;
+          }
+          #print-area {
+            position: absolute;
+            left: 0;
+            top: 0;
+            width: 100%;
+          }
+          .no-print {
+            display: none !important;
+          }
+        }
+      `}</style>
+
+      {/* Printable Report Section (Hidden on Screen) */}
+      <div id="print-area" className="hidden print:block p-8 bg-white text-black">
+        <div className="border-b-2 border-black pb-4 mb-6 flex justify-between items-end">
+          <div>
+            <h1 className="text-3xl font-bold text-slate-900">Informe Electrocardiográfico</h1>
+            <p className="text-gray-600">Generado por CardioLens AI</p>
+          </div>
+          <div className="text-right">
+            <p className="font-mono">ID: {data.id.slice(0, 8).toUpperCase()}</p>
+            <p>{new Date(data.timestamp).toLocaleDateString()} {new Date(data.timestamp).toLocaleTimeString()}</p>
+          </div>
+        </div>
+
+        <div className="mb-6 grid grid-cols-2 gap-4 text-sm border p-4 rounded bg-gray-50">
+           <div>
+             <span className="font-bold block">Paciente:</span> __________________________
+           </div>
+           <div>
+             <span className="font-bold block">Solicitante:</span> __________________________
+           </div>
+        </div>
+
+        <div className="grid grid-cols-3 gap-4 mb-8">
+           <div className="border p-3 text-center">
+             <div className="text-xs text-gray-500">FRECUENCIA</div>
+             <div className="font-bold text-xl">{data.measurements.heartRate} lpm</div>
+           </div>
+           <div className="border p-3 text-center">
+             <div className="text-xs text-gray-500">EJE QRS</div>
+             <div className="font-bold text-xl">{data.measurements.axis}°</div>
+           </div>
+           <div className="border p-3 text-center">
+             <div className="text-xs text-gray-500">QTC (BAZETT)</div>
+             <div className="font-bold text-xl">{data.measurements.qtcInterval} ms</div>
+           </div>
+           <div className="border p-3 text-center">
+             <div className="text-xs text-gray-500">PR</div>
+             <div className="font-bold text-xl">{data.measurements.prInterval} ms</div>
+           </div>
+           <div className="border p-3 text-center">
+             <div className="text-xs text-gray-500">QRS</div>
+             <div className="font-bold text-xl">{data.measurements.qrsDuration} ms</div>
+           </div>
+           <div className="border p-3 text-center">
+             <div className="text-xs text-gray-500">QT</div>
+             <div className="font-bold text-xl">{data.measurements.qtInterval} ms</div>
+           </div>
+        </div>
+
+        <div className="mb-8">
+           <h3 className="font-bold text-lg border-b mb-3">Hallazgos e Interpretación</h3>
+           <p className="text-justify leading-relaxed mb-4">{data.interpretation}</p>
+           <ul className="list-disc pl-5 space-y-1">
+              {data.findings.map((f, i) => (
+                <li key={i} className="text-sm">
+                  <span className="font-semibold">{getCategoryName(f.category)}:</span> {f.description}
+                </li>
+              ))}
+           </ul>
+        </div>
+
+        <div className="mt-12 flex justify-between items-end">
+            <div className="w-1/2">
+                <p className="text-xs text-gray-400">
+                    Advertencia: Este informe ha sido generado por IA como herramienta de apoyo. 
+                    Debe ser verificado por un médico colegiado antes de tomar decisiones clínicas.
+                </p>
+            </div>
+            <div className="w-64 border-t border-black pt-2 text-center">
+                <p className="mb-8">Firma y Sello del Médico</p>
+            </div>
+        </div>
+      </div>
+
+      {/* Screen View (Left Column) */}
+      <div className="lg:w-1/2 flex flex-col gap-4 no-print">
         <div className="bg-white dark:bg-slate-800 rounded-xl shadow-sm border border-gray-200 dark:border-slate-700 overflow-hidden flex flex-col h-[600px]">
           <div className="p-4 border-b border-gray-200 dark:border-slate-700 flex justify-between items-center bg-gray-50 dark:bg-slate-800/50">
             <h3 className="font-semibold text-gray-700 dark:text-gray-200 flex items-center gap-2">
@@ -59,7 +154,6 @@ const AnalysisDashboard: React.FC<AnalysisDashboardProps> = ({ data, imageSrc, o
               style={{ transform: `scale(${zoomLevel})`, transformOrigin: 'center' }} 
               className="transition-transform duration-200 ease-out"
             >
-              {/* Overlay simulated grid for "Smart Detection" visualization */}
               <div className="relative inline-block">
                 <img src={imageSrc} alt="ECG" className="max-w-full h-auto rounded shadow-lg opacity-90" />
                 <div className="absolute inset-0 pointer-events-none border-2 border-medical-500/30 rounded mix-blend-overlay"></div>
@@ -68,7 +162,6 @@ const AnalysisDashboard: React.FC<AnalysisDashboardProps> = ({ data, imageSrc, o
           </div>
         </div>
 
-        {/* Digital Reconstruction Chart */}
         <div className="bg-white dark:bg-slate-800 rounded-xl shadow-sm border border-gray-200 dark:border-slate-700 p-4">
            <div className="flex justify-between items-center mb-4">
               <h3 className="text-sm font-semibold text-gray-700 dark:text-gray-200 flex items-center gap-2">
@@ -96,26 +189,23 @@ const AnalysisDashboard: React.FC<AnalysisDashboardProps> = ({ data, imageSrc, o
         </div>
       </div>
 
-      {/* Right Column: Analysis Data */}
-      <div className="lg:w-1/2 flex flex-col gap-6">
-        
-        {/* Top Header Actions */}
+      {/* Screen View (Right Column) */}
+      <div className="lg:w-1/2 flex flex-col gap-6 no-print">
         <div className="flex justify-between items-start">
             <div>
                <h2 className="text-2xl font-bold text-gray-900 dark:text-white">Informe de Análisis</h2>
-               <p className="text-sm text-gray-500 dark:text-gray-400">Generado por CardioLens AI • {new Date().toLocaleDateString()}</p>
+               <p className="text-sm text-gray-500 dark:text-gray-400">ID: {data.id.slice(0,8)} • {new Date(data.timestamp).toLocaleString()}</p>
             </div>
             <div className="flex gap-2">
                 <button onClick={onReset} className="flex items-center gap-2 px-3 py-2 text-sm text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-slate-700 rounded-lg">
                     <ArrowLeft className="w-4 h-4" /> Nuevo
                 </button>
                 <button onClick={handlePrint} className="flex items-center gap-2 px-3 py-2 text-sm bg-medical-600 text-white hover:bg-medical-700 rounded-lg shadow-sm">
-                    <Download className="w-4 h-4" /> Exportar PDF
+                    <Printer className="w-4 h-4" /> Imprimir / PDF
                 </button>
             </div>
         </div>
 
-        {/* Key Metrics Grid */}
         <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
           <div className="bg-white dark:bg-slate-800 p-4 rounded-xl border border-gray-200 dark:border-slate-700 shadow-sm">
             <div className="text-sm text-gray-500 dark:text-gray-400 mb-1">Frecuencia</div>
@@ -158,7 +248,6 @@ const AnalysisDashboard: React.FC<AnalysisDashboardProps> = ({ data, imageSrc, o
           </div>
         </div>
 
-        {/* Interpretation Section */}
         <div className="bg-white dark:bg-slate-800 rounded-xl border border-gray-200 dark:border-slate-700 shadow-sm overflow-hidden flex-1">
            <div className="border-b border-gray-200 dark:border-slate-700 px-6 py-4 bg-gray-50 dark:bg-slate-800/50">
              <h3 className="font-semibold text-gray-900 dark:text-white">Hallazgos Clínicos</h3>
@@ -188,13 +277,7 @@ const AnalysisDashboard: React.FC<AnalysisDashboardProps> = ({ data, imageSrc, o
                 </p>
               </div>
            </div>
-           
-           <div className="bg-gray-50 dark:bg-slate-900/50 px-6 py-3 border-t border-gray-200 dark:border-slate-700 flex justify-between items-center text-xs text-gray-500">
-               <span>Algoritmo v2.5.1</span>
-               <span>Confianza: {data.confidenceScore}%</span>
-           </div>
         </div>
-
       </div>
     </div>
   );

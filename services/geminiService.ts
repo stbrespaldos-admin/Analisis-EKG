@@ -37,23 +37,26 @@ export const analyzeECGImage = async (base64Image: string, context?: string): Pr
     throw new Error("Clave API no configurada. Verifica tu archivo .env o configuración de Vercel.");
   }
 
-  // CAMBIO IMPORTANTE: Usamos 'gemini-1.5-flash' porque 'gemini-2.5' aún puede dar 404 en algunas cuentas/regiones.
   const model = "gemini-1.5-flash"; 
 
   const prompt = `
-    Eres un asistente experto cardiólogo. Analiza estrictamente la imagen de ECG proporcionada.
+    Actúa como un cardiólogo experto. Analiza este Electrocardiograma (ECG) con extrema precisión para uso clínico de apoyo.
     
     Realiza las siguientes tareas:
-    1. Evalúa la calidad de la imagen (¿es legible?).
-    2. Estima las siguientes medidas: Frecuencia Cardíaca (lpm), Intervalo PR (ms), Duración QRS (ms), Intervalo QT (ms), QTc (ms) y Eje QRS (grados).
-    3. Identifica hallazgos en estas categorías: Ritmo (Rhythm), Conducción (Conducción), Repolarización (Repolarization), Isquemia/Hipertrofia (Ischemia/Hypertrophy) u Otros (Other).
-    4. Proporciona un resumen de interpretación estructurado en ESPAÑOL.
-    5. Asigna un nivel de gravedad a los hallazgos (normal, warning, critical).
+    1. VALIDACIÓN: Evalúa la calidad técnica (velocidad 25mm/s supuesta salvo indicación contraria).
+    2. MEDICIONES PRECISAS: Calcula Frecuencia (lpm), PR, QRS, QT, QTc (Bazett) y Eje eléctrico.
+    3. DETECCIÓN DE PATOLOGÍAS: Busca activamente signos de:
+       - Isquemia/Infarto (Elevación/Depresión ST, Ondas T picudas/invertidas, Ondas Q patológicas).
+       - Hipertrofia Ventricular (Criterios de Sokolow-Lyon, Cornell).
+       - Alteraciones Electrolíticas (Hiper/Hipopotasemia, Calcio).
+       - Bloqueos (AV, Rama Derecha/Izquierda).
+       - Arritmias (FA, Flutter, Extrasístoles).
+    4. INTERPRETACIÓN: Redacta una conclusión clínica estructurada en ESPAÑOL.
+    5. GRAVEDAD: Clasifica cada hallazgo.
 
-    Contexto del Paciente: ${context || 'Ninguno proporcionado.'}
+    Contexto del Paciente: ${context || 'No provisto.'}
 
-    Devuelve la respuesta en formato JSON estrictamente.
-    IMPORTANTE: Mantén los valores de los enumerados (enums) de 'category' y 'severity' en INGLÉS para compatibilidad con el sistema (Rhythm, Conduction, Repolarization, Other; normal, warning, critical), pero el texto de 'description' e 'interpretation' debe estar en ESPAÑOL.
+    Devuelve JSON estricto.
   `;
 
   try {
@@ -106,6 +109,8 @@ export const analyzeECGImage = async (base64Image: string, context?: string): Pr
     const parsedData = JSON.parse(resultText);
 
     return {
+      id: crypto.randomUUID(),
+      timestamp: Date.now(),
       ...parsedData,
       simulatedDigitalSignal: generateSimulatedSignal(parsedData.measurements.heartRate || 75)
     };
@@ -116,13 +121,12 @@ export const analyzeECGImage = async (base64Image: string, context?: string): Pr
     let userMessage = "No se pudo procesar el ECG.";
     const errString = error.toString();
 
-    // Detección específica de errores comunes
     if (errString.includes("404")) {
-      userMessage = "Error 404: El modelo de IA no está disponible. Verifica que la cuenta tenga acceso a 'gemini-1.5-flash'.";
+      userMessage = "Error 404: Modelo no disponible. Verifica acceso a gemini-1.5-flash.";
     } else if (errString.includes("403") || errString.includes("API key")) {
-      userMessage = "Error 403: Clave API inválida o sin permisos. Revisa la configuración en Vercel.";
-    } else if (errString.includes("503") || errString.includes("Overloaded")) {
-      userMessage = "Servidor ocupado. Por favor intenta de nuevo en unos segundos.";
+      userMessage = "Error 403: Clave API inválida.";
+    } else if (errString.includes("503")) {
+      userMessage = "Servidor ocupado. Intenta de nuevo.";
     }
 
     throw new Error(userMessage);

@@ -14,6 +14,8 @@ export interface ECGFinding {
 }
 
 export interface ECGAnalysisResult {
+  id: string; // Unique identifier for history
+  timestamp: number; // Date of analysis
   measurements: ECGMeasurement;
   findings: ECGFinding[];
   interpretation: string;
