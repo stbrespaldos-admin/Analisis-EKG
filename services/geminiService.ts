@@ -34,10 +34,10 @@ const generateSimulatedSignal = (hr: number): { time: number; voltage: number }[
 
 export const analyzeECGImage = async (base64Image: string, context?: string): Promise<ECGAnalysisResult> => {
   if (!processEnvApiKey) {
-    throw new Error("Clave API no configurada");
+    throw new Error("Clave API no configurada. Verifica tu archivo .env o configuración de Vercel.");
   }
 
-  // Usamos gemini-1.5-flash que es la versión estable actual para evitar errores 404
+  // CAMBIO IMPORTANTE: Usamos 'gemini-1.5-flash' porque 'gemini-2.5' aún puede dar 404 en algunas cuentas/regiones.
   const model = "gemini-1.5-flash"; 
 
   const prompt = `
@@ -101,26 +101,30 @@ export const analyzeECGImage = async (base64Image: string, context?: string): Pr
     });
 
     const resultText = response.text;
-    if (!resultText) throw new Error("Sin respuesta de la IA");
+    if (!resultText) throw new Error("La IA no devolvió texto.");
 
     const parsedData = JSON.parse(resultText);
 
-    // Enrich with simulated signal data for visualization
     return {
       ...parsedData,
       simulatedDigitalSignal: generateSimulatedSignal(parsedData.measurements.heartRate || 75)
     };
 
   } catch (error: any) {
-    console.error("Análisis fallido:", error);
-    let msg = "No se pudo interpretar la imagen del ECG.";
+    console.error("Análisis fallido en servicio:", error);
     
-    if (error.toString().includes('404')) {
-        msg += " El modelo de IA no está disponible o no existe (404).";
-    } else if (error.toString().includes('403') || error.toString().includes('API key')) {
-        msg += " Verifica que tu API Key sea válida y tenga permisos.";
+    let userMessage = "No se pudo procesar el ECG.";
+    const errString = error.toString();
+
+    // Detección específica de errores comunes
+    if (errString.includes("404")) {
+      userMessage = "Error 404: El modelo de IA no está disponible. Verifica que la cuenta tenga acceso a 'gemini-1.5-flash'.";
+    } else if (errString.includes("403") || errString.includes("API key")) {
+      userMessage = "Error 403: Clave API inválida o sin permisos. Revisa la configuración en Vercel.";
+    } else if (errString.includes("503") || errString.includes("Overloaded")) {
+      userMessage = "Servidor ocupado. Por favor intenta de nuevo en unos segundos.";
     }
-    
-    throw new Error(msg);
+
+    throw new Error(userMessage);
   }
 };
