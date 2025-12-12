@@ -1,0 +1,8 @@
+{
+  "name": "CardioLens AI",
+  "description": "Asistente avanzado de interpretación de ECG para profesionales médicos utilizando IA.",
+  "requestFramePermissions": [
+    "camera",
+    "microphone"
+  ]
+}
